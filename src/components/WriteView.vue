@@ -15,7 +15,9 @@ import { toast } from '../lib/toast';
 import { externalImages, rehostImages, uploadEverywhere, type ImageMap } from '../lib/upload';
 import { renderMd } from '../lib/util';
 import DevTipToggle from './DevTipToggle.vue';
+import ChainDot from './ChainDot.vue';
 import ImportView from './ImportView.vue';
+import ChainImportView from './ChainImportView.vue';
 
 const owner = computed(() => auth.me?.user === blog.user);
 const DRAFT = `bd-draft-${blog.user}`;
@@ -24,7 +26,9 @@ const title = ref(''); const body = ref(''); const tagsText = ref(''); const com
 const subs = ref<Sub[]>([]);
 watch(() => auth.sessions.blurt?.user, (u) => { subs.value = []; if (u) void loadSubscriptions(u).then((l) => { subs.value = l; }); }, { immediate: true });
 const tab = ref<'edit' | 'preview'>('edit');
-const mode = ref<'write' | 'import'>('write');
+const mode = ref<'write' | 'import' | 'chain'>('write');
+/** Advanced: chains switched OFF for this post (empty = publish everywhere, like always). Kept with the draft. */
+const chainOff = ref<string[]>([]);
 const source = ref(''); // article this draft was imported from (kept with the draft, sent as json_metadata.rss_source)
 /** A post picked in the import mode lands in the editor, to be checked and published like any other. */
 function onImport(p: { title: string; body: string; tags: string; source: string }): void {
@@ -51,17 +55,17 @@ if (editPermlink) {
 // ---- draft kept in this browser (restored on open, saved while typing)
 if (!editPermlink) try {
   const d = JSON.parse(localStorage.getItem(DRAFT) ?? 'null');
-  if (d) { title.value = d.title ?? ''; body.value = d.body ?? ''; tagsText.value = d.tagsText ?? ''; community.value = d.community ?? ''; images.value = d.images ?? {}; source.value = typeof d.source === 'string' ? d.source : ''; }
+  if (d) { title.value = d.title ?? ''; body.value = d.body ?? ''; tagsText.value = d.tagsText ?? ''; community.value = d.community ?? ''; images.value = d.images ?? {}; chainOff.value = Array.isArray(d.chainOff) ? d.chainOff.filter((x: unknown) => typeof x === 'string') : []; source.value = typeof d.source === 'string' ? d.source : ''; }
 } catch { /* ignore */ }
 const saveDraft = (): void => {
   if (published || editPermlink) return;
   try {
-    if (title.value || body.value || tagsText.value || community.value) localStorage.setItem(DRAFT, JSON.stringify({ title: title.value, body: body.value, tagsText: tagsText.value, community: community.value, images: images.value, source: source.value }));
+    if (title.value || body.value || tagsText.value || community.value) localStorage.setItem(DRAFT, JSON.stringify({ title: title.value, body: body.value, tagsText: tagsText.value, community: community.value, images: images.value, source: source.value, chainOff: chainOff.value }));
     else localStorage.removeItem(DRAFT);
   } catch { /* ignore */ }
 };
 let timer: ReturnType<typeof setTimeout>;
-watch([title, body, tagsText, community], () => { clearTimeout(timer); timer = setTimeout(saveDraft, 500); });
+watch([title, body, tagsText, community, chainOff], () => { clearTimeout(timer); timer = setTimeout(saveDraft, 500); }, { deep: true });
 onBeforeUnmount(() => { clearTimeout(timer); saveDraft(); });
 
 const comm = computed(() => community.value.trim().toLowerCase());
@@ -69,6 +73,11 @@ const communityBad = computed(() => !!comm.value && !COMMUNITY_RE.test(comm.valu
 const parsed = computed(() => buildTags(tagsText.value, communityBad.value ? '' : comm.value));
 const where = computed(() => (comm.value && !communityBad.value ? t('whereCommunity', { c: comm.value }) : t('whereTag', { tag: parsed.value.primary })));
 const plan = computed(() => publishPlan());
+/** Every chain this post would go to by default (Blurt first), and the ones kept after the advanced switches. */
+const allChains = computed(() => [{ id: 'blurt', name: adapter('blurt').name }, ...plan.value.targets.map((x) => ({ id: x.chain.id, name: x.chain.name }))]);
+const chosen = computed(() => allChains.value.filter((c) => !chainOff.value.includes(c.id)).map((c) => c.id));
+const toggleChain = (id: string, on: boolean): void => { chainOff.value = on ? chainOff.value.filter((x) => x !== id) : [...new Set([...chainOff.value, id])]; };
+const customChains = computed(() => allChains.value.some((c) => chainOff.value.includes(c.id)));
 const benText = computed(() => auth.me
   ? benLabel(beneficiariesFor(auth.me.user, { author: '', permlink: '', title: '', body: '', created: '', community_name: comm.value && !communityBad.value ? comm.value : undefined })) : '');
 
@@ -122,7 +131,8 @@ async function submit(): Promise<void> {
       toast(failed.length ? t('postEditedPartial', { fail: failed.join(', ') }) : t('postEdited'));
       navigate(href({ post: editing.value.permlink })); busy.value = false; return;
     }
-    const r = await publishPost({ title: title.value, body: body.value, tagsText: tagsText.value, community: comm.value, images: images.value, source: source.value });
+    if (!chosen.value.length) { toast(t('advNone')); busy.value = false; return; }
+    const r = await publishPost({ title: title.value, body: body.value, tagsText: tagsText.value, community: comm.value, images: images.value, source: source.value, chains: customChains.value ? chosen.value : undefined });
     published = true; try { localStorage.removeItem(DRAFT); } catch { /* ignore */ }
     const failed = Object.entries(r.failed).map(([c, e]) => `${c} (${e})`);
     toast(failed.length ? t('postPublishedPartial', { fail: failed.join(', ') }) : t('postPublished')); navigate(href({}));
@@ -145,7 +155,9 @@ async function submit(): Promise<void> {
     <div v-if="!editPermlink" class="tabs mode-tabs">
       <button :class="{ pri: mode === 'write' }" @click="mode = 'write'"><Icon name="pen" /> {{ t('modeWrite') }}</button>
       <button :class="{ pri: mode === 'import' }" @click="mode = 'import'"><Icon name="download" /> {{ t('modeImport') }}</button>
+      <button :class="{ pri: mode === 'chain' }" @click="mode = 'chain'"><Icon name="download" /> {{ t('modeChain') }}</button>
     </div>
+    <ChainImportView v-if="!editPermlink && mode === 'chain'" />
     <ImportView v-if="!editPermlink" v-show="mode === 'import'" @import="onImport" />
     <template v-if="mode === 'write' && (!editPermlink || editing)">
     <input v-model="title" class="title-in" :placeholder="t('titlePh')" maxlength="255">
@@ -180,10 +192,17 @@ async function submit(): Promise<void> {
     <div class="mute help"><b>{{ t('postGoesTo', { where }) }}</b></div>
     </template>
     <div v-else class="mute help">{{ t('editNote') }}</div>
-    <div v-if="plan.targets.length" class="mute help">{{ t(editPermlink ? 'editAlso' : 'publishAlso', { list: plan.targets.map((x) => `${x.chain.name} (@${x.account})`).join(', ') }) }}</div>
+    <div v-if="plan.targets.length && !customChains" class="mute help">{{ t(editPermlink ? 'editAlso' : 'publishAlso', { list: plan.targets.map((x) => `${x.chain.name} (@${x.account})`).join(', ') }) }}</div>
     <div v-for="s in plan.skipped" :key="s.chain.id" class="mute help badtxt">
       {{ s.reason === 'noAccount' ? t('skipNoAccount', { c: s.chain.name, a: s.has ?? '' }) : t('skipMismatch', { c: s.chain.name, a: s.has ?? '', b: s.want ?? '' }) }}
     </div>
+    <details v-if="!editPermlink && allChains.length > 1" class="adv" :open="customChains">
+      <summary>{{ t('advTitle') }}<span v-if="customChains" class="badtxt"> · {{ chosen.length }}/{{ allChains.length }}</span></summary>
+      <div class="mute help">{{ t('advHelp') }}</div>
+      <label v-for="c in allChains" :key="c.id" class="adv-row"><input type="checkbox" :checked="!chainOff.includes(c.id)" @change="toggleChain(c.id, ($event.target as HTMLInputElement).checked)"> <ChainDot :chain="c.id" /> {{ c.name }}</label>
+      <div v-if="chainOff.includes('blurt')" class="help badtxt">{{ t('advBlurtOff') }}</div>
+      <div v-if="!chosen.length" class="help badtxt">{{ t('advNone') }}</div>
+    </details>
     <div v-if="!editPermlink" class="mute help">{{ t('draftNote') }}</div>
     <div class="actions"><button class="pri" :disabled="busy || uploading" @click="submit">{{ busy ? t('publishing') : editPermlink ? t('saveEdit') : t('publish') }}</button></div>
     </template>

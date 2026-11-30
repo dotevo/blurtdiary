@@ -22,7 +22,7 @@ export function buildTags(tagsText: string, community: string): { primary: strin
   return { primary, tags };
 }
 
-export interface NewPost { title: string; body: string; tagsText: string; community: string; images?: ImageMap; /** link of the article this post was imported from (RSS import) */ source?: string }
+export interface NewPost { /** chains to publish on (ids); omitted = every logged-in chain like always. The advanced options of the editor can switch chains off. */ chains?: string[]; title: string; body: string; tagsText: string; community: string; images?: ImageMap; /** link of the article this post was imported from (RSS import) */ source?: string }
 
 export interface PublishResult { permlink: string; mirrored: string[]; failed: Record<string, string> }
 
@@ -44,16 +44,18 @@ export async function publishPost(p: NewPost): Promise<PublishResult> {
   const bens = beneficiariesFor(me, { author: me, permlink, title, body: '', created: '', community_name: community || undefined });
   const image = body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/)?.[1];
   const meta = { app: 'blurtdiary/1.0', format: 'markdown', tags, community: community || undefined, image: image ? [image] : undefined, rss_source: p.source && isHttpUrl(p.source) ? p.source.slice(0, 500) : undefined };
-  await broadcast([
+  const onBlurt = !p.chains || p.chains.includes('blurt');
+  if (!onBlurt && !p.chains?.length) throw new Error(t('advNone'));
+  if (onBlurt) await broadcast([
     ['comment', { parent_author: '', parent_permlink: primary, author: me, permlink, title, body, json_metadata: JSON.stringify(meta) }],
     commentOptions(me, permlink, bens),
   ]);
   // show it on the blog right away; the chain data replaces it on the next load
   const optimistic: Post = { author: me, permlink, title, body, created: new Date().toISOString().slice(0, 19), json_metadata: JSON.stringify(meta),
     children: 0, active_votes: [], payout: 0, is_paidout: false, pending_payout_value: '0.000 BLURT', category: primary, community_name: community || undefined, beneficiaries: bens };
-  if (me === blog.user) state.posts.unshift(optimistic);
+  if (onBlurt && me === blog.user) state.posts.unshift(optimistic); // a post kept off Blurt is not on this blog
   if (p.source && isHttpUrl(p.source)) rememberImported(p.source, permlink);
-  const m = await mirrorEverywhere(optimistic, p.images);
+  const m = await mirrorEverywhere(optimistic, p.images, p.chains);
   return { permlink, mirrored: m.ok, failed: m.failed };
 }
 

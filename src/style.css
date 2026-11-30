@@ -587,3 +587,9 @@ body.has-player{padding-bottom:84px}
 @media (prefers-reduced-motion:reduce){.rew-enter-active,.rew-leave-active{transition:none}}
 @media(max-width:700px){.rew-slot{display:none}}
 @media(min-width:701px){.rew-slot .claim-d .nb-lbl{display:inline}}
+.adv{margin:.6rem 0;border:1px solid var(--line);border-radius:10px;padding:.4rem .7rem}.adv summary{cursor:pointer;font-weight:600}
+.adv-row{display:flex;align-items:center;gap:.5rem;padding:.25rem 0}
+.chain-import .imp-list{list-style:none;margin:.5rem 0;padding:0}.chain-import .imp-list li{padding:.35rem 0;border-top:1px solid var(--line)}
+.chain-import .imp-it{display:flex;gap:.5rem;align-items:center;cursor:pointer}
+.ci-state{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.82rem;margin:.2rem 0 0 1.7rem}
+.ci-chain{display:inline-flex;align-items:center;gap:.3rem}.ci-chain.done{color:var(--ok,#2e7d32)}.ci-chain.failed,.ci-chain.unknown{color:#c0392b}.ci-chain.exists,.ci-chain.differs,.ci-chain.skipped{color:var(--muted,#777)}

@@ -214,9 +214,9 @@ export function publishPlan(): { targets: { chain: ChainAdapter; account: string
 }
 
 /** After the Blurt post is live: copies it to every planned chain. Failures are reported, never thrown (the "send to" button can retry). */
-export async function mirrorEverywhere(post: Post, images: ImageMap = {}): Promise<{ ok: string[]; failed: Record<string, string> }> {
+export async function mirrorEverywhere(post: Post, images: ImageMap = {}, only?: string[]): Promise<{ ok: string[]; failed: Record<string, string> }> {
   const out = { ok: [] as string[], failed: {} as Record<string, string> };
-  await Promise.all(publishPlan().targets.map(async ({ chain }) => {
+  await Promise.all(publishPlan().targets.filter(({ chain }) => !only || only.includes(chain.id)).map(async ({ chain }) => {
     try { await mirrorPost(chain.id, post, images); out.ok.push(chain.name); } catch (e) { out.failed[chain.name] = (e as Error).message || 'error'; }
   }));
   return out;
