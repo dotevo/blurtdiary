@@ -36,15 +36,19 @@ const stamp = (n: Notif): number => Date.parse(/Z|[+-]\d\d:?\d\d$/.test(n.date) 
  */
 export interface NotifGroup { items: Notif[]; lead: Notif; chains: string[]; unread: boolean }
 const GROUP_MS = 5 * 60 * 1000;
+/** Bridge calls a reply "reply" or "reply_comment", Melek's own list only "reply": it is the same event. */
+const baseType = (n: Notif): string => (n.type.startsWith('reply') ? 'reply' : n.type);
+/** A reply / mention names one exact comment, so the same one on two chains is the same event however late the other chain indexed it. */
+const windowOf = (n: Notif): number => (baseType(n) === 'reply' || baseType(n) === 'mention' ? 24 * 3600 * 1000 : GROUP_MS);
 const keyOfNotif = (n: Notif): string | null => {
   const m = n.url?.replace(/^@/, '').match(/^[^/]+\/(.+)$/); const who = n.msg.match(/^@([a-z0-9.-]+)/)?.[1];
-  return m && who ? `${n.type}|${who}|${m[1]}` : null;
+  return m && who ? `${baseType(n)}|${who}|${m[1]}` : null;
 };
 export const notifGroups = computed<NotifGroup[]>(() => {
   const groups: { key: string | null; items: Notif[] }[] = [];
   for (const n of notifs.items.filter((x) => kindOf(x) === notifs.kind)) { // items are sorted newest first
     const k = keyOfNotif(n);
-    const g = k ? groups.find((x) => x.key === k && !x.items.some((i) => i.chain === n.chain) && Math.abs(stamp(x.items[0]) - stamp(n)) <= GROUP_MS) : undefined;
+    const g = k ? groups.find((x) => x.key === k && !x.items.some((i) => i.chain === n.chain) && Math.abs(stamp(x.items[0]) - stamp(n)) <= windowOf(n)) : undefined;
     if (g) g.items.push(n); else groups.push({ key: k, items: [n] });
   }
   return groups.map(({ items }) => {

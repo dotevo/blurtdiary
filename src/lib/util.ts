@@ -55,7 +55,7 @@ export const votesOf = (p: Post): number => p.stats?.total_votes ?? p.active_vot
 
 export function thumbOf(p: Post): string {
   const m = meta(p); const im = m.image;
-  const first = (Array.isArray(im) ? im[0] : im) as string | undefined;
+  const first = (Array.isArray(im) ? im : [im]).find((x): x is string => typeof x === 'string' && !!safeImg(x)); // json_metadata is anybody's: entries can be objects, numbers, null
   const found = first ?? (p.body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/) ?? p.body.match(/<img[^>]+src=["'](https?:[^"']+)/))?.[1];
   return safeImg(found);
 }
@@ -87,7 +87,10 @@ function hookOnce(): void {
   if (hooked) return; hooked = true;
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer nofollow ugc'); }
-    if (node.tagName === 'IMG') { node.setAttribute('loading', 'lazy'); node.setAttribute('referrerpolicy', 'no-referrer'); }
+    if (node.tagName === 'IMG') {
+      node.setAttribute('loading', 'lazy'); node.setAttribute('referrerpolicy', 'no-referrer');
+      const src = node.getAttribute('src') ?? ''; if (/^http:\/\//i.test(src)) node.setAttribute('src', 'https://' + src.slice(7)); // the page only loads https images
+    }
   });
 }
 const MENTION = /(^|[^\w@/.-])@([a-z][a-z0-9-]{1,15}(?:\.[a-z0-9-]{1,16})*)(?![\w@-])/g;
@@ -136,6 +139,20 @@ function linkHashtags(html: string): string {
   }
   return doc.body.innerHTML;
 }
+const IMG_EXT = /\.(?:png|jpe?g|gif|webp|avif|bmp)(?:[?#][^\s]*)?$/i;
+const IMG_HOST = /^https:\/\/(?:images\.hive\.blog|files\.peakd\.com|cdn\.steemitimages\.com|images\.ecency\.com|ipfs\.io\/ipfs)\//i;
+/** A bare image address typed into the text (the link text is the address itself) is shown as the picture, still a link to the original. Runs AFTER sanitizing. */
+function linkImages(html: string): string {
+  if (!html.includes('href')) return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html'); let any = false;
+  for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
+    const href = a.getAttribute('href') ?? ''; const txt = (a.textContent ?? '').trim();
+    if (txt !== href || a.querySelector('img') || !safeImg(href) || !(IMG_EXT.test(href) || IMG_HOST.test(href))) continue;
+    const im = doc.createElement('img'); im.setAttribute('src', href); im.setAttribute('alt', ''); im.setAttribute('loading', 'lazy'); im.setAttribute('referrerpolicy', 'no-referrer');
+    a.textContent = ''; a.append(im); any = true;
+  }
+  return any ? doc.body.innerHTML : html;
+}
 /**
  * Media links in rendered posts. A link that stands alone in its paragraph becomes a small card (thumbnail, ▶, title, the original link);
  * a link inside a sentence gets a ▶ chip after it. Both get a ＋ (add to queue). Runs AFTER sanitizing; only validated ids end up in the
@@ -177,10 +194,10 @@ function linkMedia(html: string): string {
 }
 export const renderMd = (body: string): string => {
   hookOnce();
-  return linkMedia(linkHashtags(linkMentions(DOMPurify.sanitize(marked.parse(body ?? '', { breaks: true, async: false }) as string, {
+  return linkMedia(linkImages(linkHashtags(linkMentions(DOMPurify.sanitize(marked.parse(body ?? '', { breaks: true, async: false }) as string, {
     ALLOWED_TAGS: MD_TAGS, ALLOWED_ATTR: MD_ATTRS, ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, SANITIZE_NAMED_PROPS: true,
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i, // no javascript:, data:, relative or blob: URLs
-  }))));
+  })))));
 };
 /** A remote image URL that is safe to drop into CSS `url('…')` and an <img src>: plain https, no quotes/brackets/backslashes. */
-export const safeImg = (u?: string): string => { const v = (u ?? '').trim(); return /^https:\/\/[^\s"'()<>\\]+$/i.test(v) ? v : ''; };
+export const safeImg = (u?: unknown): string => { const v = typeof u === 'string' ? u.trim() : ''; return /^https:\/\/[^\s"'()<>\\]+$/i.test(v) ? v : ''; };

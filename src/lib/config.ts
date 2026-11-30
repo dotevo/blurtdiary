@@ -44,7 +44,7 @@ export const UI_OPTIONS: Record<string, string[]> = {
 export const emptyConfig = (): BlogConfig => ({ cats: [], links: [] });
 
 /** Only plain https URLs without characters that could break out of CSS url() or attributes. */
-export const safeUrl = (u?: string): string => { const v = (u ?? '').trim(); return /^https:\/\/[^\s"'()<>\\]+$/i.test(v) ? v : ''; };
+export const safeUrl = (u?: unknown): string => { const v = typeof u === 'string' ? u.trim() : ''; return /^https:\/\/[^\s"'()<>\\]+$/i.test(v) ? v : ''; };
 export const normHex = (v?: string): string => {
   const m = (v ?? '').trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return '';
