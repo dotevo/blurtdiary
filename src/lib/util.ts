@@ -192,12 +192,69 @@ function linkMedia(html: string): string {
   }
   return any ? doc.body.innerHTML : html;
 }
+const BLOCK_TAG = '(?:div|center|section|article|aside|header|footer|figure|figcaption|details|summary|p)';
+const MD_MARK = /[*_`~!\[]|^\s*(?:#{1,6}\s|>\s|[-+]\s|\d+\.\s)/;
+/**
+ * Posts come from many editors. Two habits make CommonMark show Markdown as plain text where other front ends do not:
+ *  - the whole text indented by 4+ spaces (a code block by the rules, never meant as one),
+ *  - Markdown inside a block-level HTML tag (`<center>![](…)</center>`, `<div>` … `</div>`): the HTML block swallows it up to the next blank line.
+ * Both are repaired before parsing (fenced code is left alone).
+ */
+export function normalizeMd(src: string): string {
+  let t = (src ?? '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
+  const lines = t.split('\n'); const body = lines.filter((l) => l.trim());
+  if (body.length && !t.includes('```') && body.every((l) => /^(?: {4,}|\t)/.test(l))) {
+    const ind = Math.min(...body.map((l) => (/^\t+/.test(l) ? 4 : l.match(/^ */)![0].length)));
+    t = lines.map((l) => (/^\t/.test(l) ? l.slice(1) : l.slice(Math.min(ind, l.match(/^ */)![0].length)))).join('\n');
+  }
+  let fence = false;
+  const open = new RegExp(`^(\\s*<${BLOCK_TAG}\\b[^>]*>)(.*)$`, 'i'), close = new RegExp(`^(.*?)(</${BLOCK_TAG}>\\s*)$`, 'i');
+  const out: string[] = [];
+  for (const raw of t.split('\n')) {
+    if (/^\s*(```|~~~)/.test(raw)) { fence = !fence; out.push(raw); continue; }
+    if (fence) { out.push(raw); continue; }
+    let l = raw; const post: string[] = [];
+    const c = close.exec(l);
+    if (c && c[1].trim() && MD_MARK.test(c[1])) { l = c[1]; post.push('', c[2].trim()); }
+    const o = open.exec(l);
+    if (o && o[2].trim() && !new RegExp(`^\\s*</?${BLOCK_TAG}\\b`, 'i').test(o[2]) && MD_MARK.test(o[2])) { out.push(o[1].trim(), '', o[2], ...post); continue; }
+    if (o && !o[2].trim()) { out.push(o[1].trim(), ''); out.push(...post); continue; } // an opening tag on a line of its own: the Markdown below it is a normal paragraph
+    if (/^\s*<\/${BLOCK_TAG}>\s*$/i.test(l) && out.length && out[out.length - 1].trim()) out.push('');
+    out.push(l, ...post);
+  }
+  return out.join('\n');
+}
+/** Markdown that survived parsing as TEXT (a parser stumbled over spacing or nesting): images and links are made from it after all. Works on sanitized HTML. */
+const LEFT_RE = /\*\*([^*\n]+?)\*\*|!\[([^\]\n]*)\]\((https:\/\/[^)\s]+)\)|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
+function fixLeftovers(html: string): string {
+  if (!html.includes('](') && !html.includes('**')) return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html'); let any = false;
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT); const nodes: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) { const el = n.parentElement; if (el && !el.closest('a,code,pre,button')) nodes.push(n as Text); }
+  for (const n of nodes) {
+    const text = n.data; LEFT_RE.lastIndex = 0; if (!LEFT_RE.test(text)) continue;
+    LEFT_RE.lastIndex = 0; const frag = doc.createDocumentFragment(); let last = 0; let m: RegExpExecArray | null;
+    while ((m = LEFT_RE.exec(text))) {
+      frag.append(text.slice(last, m.index)); last = m.index + m[0].length;
+      if (m[1] !== undefined) { const b = doc.createElement('strong'); b.textContent = m[1]; frag.append(b); }
+      else if (m[3] !== undefined) {
+        if (!safeImg(m[3])) { frag.append(m[0]); continue; }
+        const im = doc.createElement('img'); im.setAttribute('src', m[3]); im.setAttribute('alt', m[2]); im.setAttribute('loading', 'lazy'); im.setAttribute('referrerpolicy', 'no-referrer'); frag.append(im);
+      } else {
+        const a = doc.createElement('a'); a.setAttribute('href', m[5]); a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer nofollow ugc'); a.textContent = m[4]; frag.append(a);
+      }
+      any = true;
+    }
+    frag.append(text.slice(last)); n.replaceWith(frag);
+  }
+  return any ? doc.body.innerHTML : html;
+}
 export const renderMd = (body: string): string => {
   hookOnce();
-  return linkMedia(linkImages(linkHashtags(linkMentions(DOMPurify.sanitize(marked.parse(body ?? '', { breaks: true, async: false }) as string, {
+  return linkMedia(linkImages(fixLeftovers(linkHashtags(linkMentions(DOMPurify.sanitize(marked.parse(normalizeMd(body ?? ''), { breaks: true, async: false }) as string, {
     ALLOWED_TAGS: MD_TAGS, ALLOWED_ATTR: MD_ATTRS, ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, SANITIZE_NAMED_PROPS: true,
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i, // no javascript:, data:, relative or blob: URLs
-  })))));
+  }))))));
 };
 /** A remote image URL that is safe to drop into CSS `url('…')` and an <img src>: plain https, no quotes/brackets/backslashes. */
 export const safeImg = (u?: unknown): string => { const v = typeof u === 'string' ? u.trim() : ''; return /^https:\/\/[^\s"'()<>\\]+$/i.test(v) ? v : ''; };
