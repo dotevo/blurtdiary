@@ -18,6 +18,10 @@ const MAX_BYTES = 10 * 1024 * 1024;
 /** Image URL on the primary chain's host -> the same image's URL per other chain. */
 export type ImageMap = Record<string, Record<string, string>>;
 const MD_IMG = /(!\[[^\]]*\]\()(https?:[^)\s]+)/g;
+/** An HTML picture (`<img src="…">`): posts pasted from WordPress and the like are written that way. */
+const HTML_IMG = /(<img\b[^>]*?\bsrc=["'])(https?:[^"']+)/gi;
+const srcs = (text: string): string[] => [...text.matchAll(MD_IMG), ...text.matchAll(HTML_IMG)].map((m) => m[2]);
+const swap = (text: string, map: Record<string, string>): string => text.replace(MD_IMG, (_m, pre: string, u: string) => pre + (map[u] ?? u)).replace(HTML_IMG, (_m, pre: string, u: string) => pre + (map[u] ?? u));
 
 interface WvReply { success: boolean; result?: string; message?: string }
 
@@ -80,7 +84,7 @@ export async function uploadEverywhere(file: File): Promise<{ url: string; other
 export async function localizeBody(chain: string, body: string, known: ImageMap = {}): Promise<string> {
   if (chain === PRIMARY) return body;
   const a = adapter(chain);
-  const urls = [...new Set([...body.matchAll(MD_IMG)].map((m) => m[2]))];
+  const urls = [...new Set(srcs(body))];
   const map: Record<string, string> = {};
   await Promise.all(urls.map(async (u) => {
     if (known[u]?.[chain]) { map[u] = known[u][chain]; return; }
@@ -92,7 +96,7 @@ export async function localizeBody(chain: string, body: string, known: ImageMap 
       map[u] = await uploadImage(new File([blob], 'image', { type: blob.type || 'image/jpeg' }), chain);
     } catch (e) { console.warn('image copy failed for', chain, u, e); }
   }));
-  return body.replace(MD_IMG, (_m, pre: string, u: string) => pre + (map[u] ?? u));
+  return swap(body, map);
 }
 
 // ---------- pasted text with pictures from other servers ----------
@@ -103,7 +107,7 @@ const hostOf = (u: string): string => { try { return new URL(u).host; } catch { 
 /** Pictures in `text` (Markdown images and bare image links) that are not on the primary chain's image host. */
 export function externalImages(text: string): string[] {
   const own = adapter(PRIMARY).imageHosts, out = new Set<string>();
-  for (const m of text.matchAll(MD_IMG)) out.add(m[2]);
+  for (const u of srcs(text)) out.add(u);
   for (const m of text.matchAll(BARE)) if (IMG_EXT.test(m[2])) out.add(m[2]);
   return [...out].filter((u) => hostOf(u) && !own.includes(hostOf(u)));
 }
@@ -124,7 +128,7 @@ export async function rehostImages(text: string, urls: string[]): Promise<{ text
       } catch (e) { console.warn('image copy failed', u, e); }
     }
   }));
-  let out = text.replace(MD_IMG, (_m, pre: string, u: string) => pre + (map[u] ?? u));
+  let out = swap(text, map);
   out = out.replace(/(!\[[^\]]*\]\([^)]*\))|(^|[\s(])(https?:\/\/[^\s<>)\]]+)/g, (m, md: string | undefined, pre: string, u: string) => (md ? md : map[u] ? `${pre}![image](${map[u]})` : m));
   const ok = Object.keys(map).length;
   return { text: out, images, ok, failed: urls.length - ok };
