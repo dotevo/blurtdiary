@@ -72,12 +72,18 @@ const mirrored = computed(() => !fchain.value && !!post.value && post.value.auth
 
 /** Copies found on other chains only by NAME (the blog declares no accounts there, or the author of a read post is unknown): not verified to be the same person. */
 const guessed = ref(false);
+/** My own post read from another chain (`?chain=hive`, no Blurt copy): my accounts per chain, so the post can be sent to the chains where it is missing. */
+const fown = ref<Record<string, string> | null>(null);
 const unverifiedNote = computed(() => (fchain.value ? guessed.value && Object.entries(threads).some(([k, v]) => k !== fchain.value && v.status === 'found')
   : mirrored.value && mirrorChains().some((c) => isUnverified(c.id) && threads[c.id]?.status === 'found')));
 const badges = computed<BadgeItem[]>(() => mirrored.value ? [{ id: 'blurt', name: 'Blurt' }, ...mirrorChains()].map((c) => {
   const th = threads[c.id]; const account = threadAccount(c.id);
   return { id: c.id, name: c.name, status: th?.status ?? 'loading', error: th?.error, account, url: account && post.value ? adapter(c.id).postUrl(account, post.value.permlink) : undefined,
     canSend: !!post.value && canMirrorPost(c.id, post.value, threads), sending: sendingChain.value === c.id };
+}) : fown.value && post.value ? CHAINS.filter((c) => c.id === fchain.value || fown.value![c.id]).map((c) => {
+  const th = threads[c.id]; const account = c.id === fchain.value ? post.value!.author : fown.value![c.id];
+  return { id: c.id, name: c.name, status: th?.status ?? 'loading', error: th?.error, account, url: adapter(c.id).postUrl(account, post.value!.permlink),
+    canSend: c.id !== fchain.value && th?.status === 'missing' && auth.sessions[c.id]?.user === account, sending: sendingChain.value === c.id };
 }) : []);
 
 /**
@@ -91,6 +97,7 @@ async function load(): Promise<void> {
   const my = ++seq; const g = guard(my);
   loading.value = true;
   Object.keys(threads).forEach((k) => delete threads[k]);
+  fown.value = null;
   let { author, permlink } = postRef(state.post);
   // an older link without the author (`?post=permlink&chain=…&c=author/permlink`): the author is in ?c=
   if (!author && state.focus?.endsWith('/' + permlink)) author = state.focus.split('/')[0];
@@ -116,11 +123,19 @@ async function load(): Promise<void> {
     }
     post.value = froot;
     if (froot) threads[fc] = fth;
+    // the author's own post: the Blurt answer (missing / unreachable) is kept too, so "send to Blurt" can be offered
+    const mine = !!froot && !!auth.sessions[fc] && auth.sessions[fc].user === froot.author;
+    if (mine) {
+      fown.value = Object.fromEntries(CHAINS.filter((c) => auth.sessions[c.id]).map((c) => [c.id, auth.sessions[c.id].user]));
+      if (my === seq && !threads.blurt) void loadChainThread(g, 'blurt', froot!.permlink, fown.value.blurt);
+    }
     loading.value = false;
     // no Blurt copy: still look for the same permlink on the owner's other chains so the thread is complete
     if (froot && owner) {
       const accs = !known ? Object.fromEntries(CHAINS.map((c) => [c.id, owner])) : owner === auth.me?.user ? Object.fromEntries(CHAINS.map((c) => [c.id, auth.sessions[c.id]?.user])) : accountsOf(owner);
       for (const c of CHAINS) if (c.id !== fc && c.id !== 'blurt' && accs[c.id]) void loadChainThread(g, c.id, froot.permlink, accs[c.id]);
+    } else if (mine) {
+      for (const c of CHAINS) if (c.id !== fc && c.id !== 'blurt' && fown.value![c.id]) void loadChainThread(g, c.id, froot!.permlink, fown.value![c.id]);
     }
     void scrollToFocus();
     return;
@@ -196,7 +211,8 @@ async function sendPost(chain: string): Promise<void> {
   if (!post.value) return;
   sendingChain.value = chain;
   const my = seq; const sent = post.value;
-  try { await mirrorPost(chain, sent); toast(t('postSentTo', { c: adapter(chain).name })); await loadChainThread(guard(my), chain, sent.permlink); }
+  const account = fown.value?.[chain]; // set only for my own post read from another chain
+  try { await mirrorPost(chain, sent, {}, account); toast(t('postSentTo', { c: adapter(chain).name })); await loadChainThread(guard(my), chain, sent.permlink, account); }
   catch (e) { toast((e as Error).message); }
   sendingChain.value = '';
 }

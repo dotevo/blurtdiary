@@ -249,6 +249,8 @@ function fixLeftovers(html: string): string {
   }
   return any ? doc.body.innerHTML : html;
 }
+/** First image of a body: Markdown `![](url)` or an HTML `<img src>` (posts imported from WordPress use the latter). */
+export const firstImage = (body: string): string | undefined => (body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/) ?? body.match(/<img\b[^>]*?\bsrc=["'](https?:[^"']+)/i))?.[1];
 export const renderMd = (body: string): string => {
   hookOnce();
   return linkMedia(linkImages(fixLeftovers(linkHashtags(linkMentions(DOMPurify.sanitize(marked.parse(normalizeMd(body ?? ''), { breaks: true, async: false }) as string, {

@@ -33,7 +33,7 @@ export const state = reactive({
   loading: true, error: '',
   profile: null as Profile | null,
   cfg: emptyConfig() as BlogConfig,
-  configPost: null as { parent_permlink: string } | null, // set when @user/blurt-diary-config exists (edit instead of create)
+  configPost: null as { parent_author: string; parent_permlink: string } | null, // set when @user/blurt-diary-config exists (edit instead of create)
   posts: [] as Post[], more: true, loadingMore: false, busy: false,
   recent: [] as Post[],
   month: parseMonth(q.get('month')), pinned: null as Post | null, // pinned: the owner's sticky post (config key `pinned`)
@@ -187,7 +187,7 @@ async function loadProfile(g: number): Promise<void> {
   state.profile = prof;
   if (own?.author && own.body) {
     state.cfg = parseConfig(own.body);
-    state.configPost = { parent_permlink: own.parent_permlink || 'blurt-diary' };
+    state.configPost = { parent_author: own.parent_author || '', parent_permlink: own.parent_permlink || 'blurt-diary' };
   } else {
     // fallback: link to any post in the profile (diary_config / blog_config) or [[Diary config:author/permlink]] in `about`
     const link = prof.diary_config ?? prof.blog_config ?? String(prof.about ?? '').match(/\[\[(?:Diary|Blog) config:@?([a-z0-9.-]+\/[a-z0-9-]+)\]\]/i)?.[1];

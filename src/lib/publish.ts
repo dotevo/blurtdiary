@@ -1,13 +1,13 @@
 import { auth, broadcast } from './auth';
 import { isHttpUrl, rememberImported } from './rss';
 import { beneficiariesFor, commentOptions } from './ben';
-import { CONFIG_PERMLINK, parseTags, serializeConfig } from './config';
+import { CONFIG_PARENT, CONFIG_PARENT_REF, CONFIG_PERMLINK, parseTags, serializeConfig } from './config';
 import { t } from './i18n';
 import { editEverywhere, mirrorEverywhere } from './mirror';
 import type { ImageMap } from './upload';
 import { state, blog } from './store';
 import { withFooter } from './settings';
-import { meta, slug, tagsOf } from './util';
+import { firstImage, meta, slug, tagsOf } from './util';
 import type { Operation, Post } from './types';
 
 export const COMMUNITY_RE = /^blurt-\d+$/;
@@ -42,7 +42,7 @@ export async function publishPost(p: NewPost): Promise<PublishResult> {
   const { primary, tags } = buildTags(p.tagsText, community);
   const permlink = `${slug(title).slice(0, 60) || 'post'}-${Date.now().toString(36)}`;
   const bens = beneficiariesFor(me, { author: me, permlink, title, body: '', created: '', community_name: community || undefined });
-  const image = body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/)?.[1];
+  const image = firstImage(body);
   const meta = { app: 'blurtdiary/1.0', format: 'markdown', tags, community: community || undefined, image: image ? [image] : undefined, rss_source: p.source && isHttpUrl(p.source) ? p.source.slice(0, 500) : undefined };
   const onBlurt = !p.chains || p.chains.includes('blurt');
   if (!onBlurt && !p.chains?.length) throw new Error(t('advNone'));
@@ -64,14 +64,16 @@ export async function saveConfig(): Promise<void> {
   const me = auth.me?.user;
   if (!me || me !== blog.user) throw new Error(t('ownerOnly', { u: blog.user }));
   const existing = state.configPost;
+  // A NEW settings entry is a comment under the developer's own settings post (it stays out of every blog's post list); the parent of an existing one cannot change.
+  const parent = existing ?? (me === CONFIG_PARENT.author ? { parent_author: '', parent_permlink: 'blurt-diary' } : CONFIG_PARENT_REF);
   const ops: Operation[] = [['comment', {
-    parent_author: '', parent_permlink: existing?.parent_permlink ?? 'blurt-diary', author: me, permlink: CONFIG_PERMLINK,
+    parent_author: parent.parent_author, parent_permlink: parent.parent_permlink, author: me, permlink: CONFIG_PERMLINK,
     title: 'Blurt Diary - settings', body: serializeConfig(state.cfg),
     json_metadata: JSON.stringify({ app: 'blurtdiary/1.0', format: 'markdown', tags: ['blurt-diary'] }),
   }]];
   if (!existing) ops.push(commentOptions(me, CONFIG_PERMLINK, [], '0.000 BLURT')); // a settings post should not collect rewards
   await broadcast(ops);
-  state.configPost = { parent_permlink: existing?.parent_permlink ?? 'blurt-diary' };
+  state.configPost = { parent_author: parent.parent_author, parent_permlink: parent.parent_permlink };
 }
 
 export interface EditResult { updated: string[]; missing: string[]; failed: Record<string, string> }
@@ -86,7 +88,7 @@ export async function editPost(old: Post, e: { title: string; body: string; tags
   if (!title || !body) throw new Error(t('needTitleBody'));
   const primary = old.parent_permlink || old.category || tagsOf(old)[0] || 'blurt';
   const { tags } = buildTags(e.tagsText, primary);
-  const image = body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/)?.[1];
+  const image = firstImage(body);
   const m = { ...meta(old), app: 'blurtdiary/1.0', format: 'markdown', tags, image: image ? [image] : undefined };
   await broadcast([['comment', { parent_author: '', parent_permlink: primary, author: me, permlink: old.permlink, title, body, json_metadata: JSON.stringify(m) }]]);
   const edited: Post = { ...old, title, body, json_metadata: JSON.stringify(m) };

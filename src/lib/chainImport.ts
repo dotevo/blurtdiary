@@ -11,7 +11,7 @@ import { adapter, CHAINS, PRIMARY, type ChainAdapter } from './chains';
 import { accountOn, mirrorPost, publishPlan, versionsDiffer } from './mirror';
 import { MAX_TAGS } from './publish';
 import { blog } from './store';
-import { meta, tagsOf } from './util';
+import { firstImage, meta, tagsOf } from './util';
 import type { Post } from './types';
 
 /** Chains a post can be read from: the ones the author has an account on (declared or logged in). */
@@ -48,7 +48,7 @@ async function publishBlurt(post: Post, from: string): Promise<void> {
   if (!me || me !== blog.user) throw new Error('not logged in');
   const primary = post.parent_permlink || post.category || tagsOf(post)[0] || 'blurt';
   const tags = [primary, ...tagsOf(post).filter((x) => x !== primary)].slice(0, MAX_TAGS);
-  const image = post.body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/)?.[1];
+  const image = firstImage(post.body);
   const json = JSON.stringify({ ...meta(post), app: 'blurtdiary/1.0', format: 'markdown', tags, community: undefined, image: image ? [image] : undefined, imported_from: { chain: from, author: post.author, permlink: post.permlink } });
   const bens = beneficiariesFor(me, { author: me, permlink: post.permlink, title: post.title, body: '', created: '', community_name: undefined });
   await broadcast([

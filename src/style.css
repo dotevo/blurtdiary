@@ -89,12 +89,25 @@ input.bad,.bad{border-color:#d33}.badtxt{color:#d33}
 .hero-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .hero-links a{font-size:.8rem;padding:2px 10px;border:1px solid currentColor;border-radius:99px;opacity:.85}.hero-links a:hover{opacity:1}
 [data-layout=list] .grid{grid-template-columns:1fr}
-[data-layout=list] .card{flex-direction:row}
-[data-layout=list] .thumb{width:240px;flex:none;aspect-ratio:auto;min-height:150px}
-@media(max-width:600px){[data-layout=list] .card{flex-direction:column}[data-layout=list] .thumb{width:auto;aspect-ratio:16/9;min-height:0}}
+[data-layout=list] .grid>.card{flex-direction:row}
+[data-layout=list] .grid>.card .thumb{width:240px;flex:none;aspect-ratio:auto;min-height:150px}
+@media(max-width:600px){[data-layout=list] .grid>.card{flex-direction:column}[data-layout=list] .grid>.card .thumb{width:auto;aspect-ratio:16/9;min-height:0}}
 .wrap.side-left{grid-template-columns:300px minmax(0,1fr)}.wrap.side-none,.wrap.wide{grid-template-columns:minmax(0,1fr)}
 .wrap.wide main,.wrap.side-none main{max-width:900px;margin:0 auto;width:100%}
 @media(min-width:861px){.wrap.side-left main{order:2}.wrap.side-left .side{order:1}}
+/* Wide screens (margins on both sides): the posts stay in the CENTRE of the page and the side panel hangs next to them, instead of the pair being centred together. */
+.wrap.side-left,.wrap.side-right{--wm:calc(var(--maxw,1100px) - 332px - var(--k,1) * 24px)}
+@media(min-width:1440px){
+  .wrap.side-right:not(.wide){max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,var(--wm)) minmax(0,1fr)}
+  .wrap.side-left:not(.wide){max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,var(--wm)) minmax(0,1fr)}
+  .wrap.side-right>.panes>main,.wrap.side-left>.panes>main{grid-column:2;grid-row:1;order:0}
+  .wrap.side-right>.panes>.side{grid-column:3;grid-row:1;justify-self:start;width:300px;order:0}
+  .wrap.side-left>.panes>.side{grid-column:1;grid-row:1;justify-self:end;width:300px;order:0}
+}
+@media(min-width:1240px) and (max-width:1439px){[data-ui-width=narrow] .wrap.side-right:not(.wide),[data-ui-width=narrow] .wrap.side-left:not(.wide){max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,var(--wm)) minmax(0,1fr)}
+  [data-ui-width=narrow] .wrap.side-right>.panes>main,[data-ui-width=narrow] .wrap.side-left>.panes>main{grid-column:2;grid-row:1;order:0}
+  [data-ui-width=narrow] .wrap.side-right>.panes>.side{grid-column:3;grid-row:1;justify-self:start;width:300px;order:0}
+  [data-ui-width=narrow] .wrap.side-left>.panes>.side{grid-column:1;grid-row:1;justify-self:end;width:300px;order:0}}
 .btn.on{border-color:var(--accent);color:var(--accent)}
 /* ---- editor + configurator ---- */
 .form .lbl,.lbl{display:block;font-size:.85rem;font-weight:600;margin:12px 0 4px}

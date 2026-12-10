@@ -20,6 +20,9 @@ import { slug } from './util';
 import type { BlogCategory, BlogConfig, PanelCfg } from './types';
 
 export const CONFIG_PERMLINK = 'blurt-diary-config';
+/** New settings entries are comments under @dotevo/blurtdiary-settings: a post of its own, so that nobody's blog loads the other people's settings with its replies. */
+export const CONFIG_PARENT = { author: 'dotevo', permlink: 'blurtdiary-settings' };
+export const CONFIG_PARENT_REF = { parent_author: CONFIG_PARENT.author, parent_permlink: CONFIG_PARENT.permlink };
 export const BUILTIN_PANELS = ['about', 'payouts', 'comments', 'categories', 'archive', 'blogroll'];
 export const MAX_BLOGROLL = 20;
 export const DEFAULT_PANELS: PanelCfg[] = [{ id: 'about' }, { id: 'payouts' }, { id: 'comments' }];

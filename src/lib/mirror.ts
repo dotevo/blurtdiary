@@ -21,7 +21,7 @@ import { localizeBody, type ImageMap } from './upload';
 import { queued, registerJob } from './queue';
 import { supportBensFor } from './support';
 import { sortBens } from './ben';
-import { isSupportComment, meta, pushKid, tagsOf } from './util';
+import { firstImage, isSupportComment, meta, pushKid, tagsOf } from './util';
 import type { Beneficiary, Operation, Post } from './types';
 
 const THREAD_DEADLINE_MS = 40000; // must exceed (nodes in the queue x per-node timeout), otherwise the last nodes are never tried
@@ -171,21 +171,22 @@ export async function mirrorComment(chain: string, node: MNode, parent: Record<s
 /** Mirrored copies drop Blurt-only community tags; the first remaining tag is the category. */
 function mirrorMeta(post: Post, body: string): { primary: string; json: string } {
   const tags = tagsOf(post).filter((t) => !BLURT_COMMUNITY.test(t));
-  const image = body.match(/!\[[^\]]*\]\((https?:[^)\s]+)/)?.[1]; // the thumbnail must point to this chain's copy too
+  const image = firstImage(body); // the thumbnail must point to this chain's copy too
   const m = { ...meta(post), app: 'blurtdiary/1.0', format: 'markdown', tags: tags.length ? tags : ['blurt'], community: undefined, image: image ? [image] : undefined };
   return { primary: m.tags[0], json: JSON.stringify(m) };
 }
 
 /** Publishes a copy of a Blurt post on `chain` under the SAME permlink, as the logged-in account of that chain. */
 const pack = (p: Post): Post => ({ author: p.author, permlink: p.permlink, title: p.title, body: p.body, created: p.created, json_metadata: p.json_metadata, category: p.category, community_name: p.community_name, parent_permlink: p.parent_permlink });
-interface PostJob { post: Post; images: ImageMap }
-export const mirrorPost = (chain: string, post: Post, images: ImageMap = {}): Promise<void> =>
-  queued('mirrorPost', chain, post.title, { post: pack(post), images } as PostJob, () => mirrorPostRaw(chain, post, images));
-registerJob<PostJob>('mirrorPost', (j, chain) => mirrorPostRaw(chain, j.post, j.images));
-async function mirrorPostRaw(chain: string, post: Post, images: ImageMap = {}): Promise<void> {
+/** `account` = the author's account on `chain`; without it the blog's configuration decides (a post read from another chain belongs to no blog, so the caller names it). */
+interface PostJob { post: Post; images: ImageMap; account?: string }
+export const mirrorPost = (chain: string, post: Post, images: ImageMap = {}, account?: string): Promise<void> =>
+  queued('mirrorPost', chain, post.title, { post: pack(post), images, account } as PostJob, () => mirrorPostRaw(chain, post, images, account));
+registerJob<PostJob>('mirrorPost', (j, chain) => mirrorPostRaw(chain, j.post, j.images, j.account));
+async function mirrorPostRaw(chain: string, post: Post, images: ImageMap = {}, account?: string): Promise<void> {
   const me = sessionOf(chain); const a = adapter(chain);
   if (!me) throw new Error('not logged in');
-  const want = accountOn(chain);
+  const want = account ?? accountOn(chain);
   if (!want || me.user !== want) throw new Error(`@${me.user} ≠ @${want ?? '?'}`);
   const body = await localizeBody(chain, post.body, images); // each chain gets its own copy of every image
   const { primary, json } = mirrorMeta(post, body);
