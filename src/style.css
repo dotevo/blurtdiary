@@ -606,3 +606,10 @@ body.has-player{padding-bottom:84px}
 .chain-import .imp-it{display:flex;gap:.5rem;align-items:center;cursor:pointer}
 .ci-state{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.82rem;margin:.2rem 0 0 1.7rem}
 .ci-chain{display:inline-flex;align-items:center;gap:.3rem}.ci-chain.done{color:var(--ok,#2e7d32)}.ci-chain.failed,.ci-chain.unknown{color:#c0392b}.ci-chain.exists,.ci-chain.differs,.ci-chain.skipped{color:var(--muted,#777)}
+
+.vpop.down{bottom:auto;top:100%;padding-bottom:0;padding-top:6px}
+.hero-chains{display:flex;gap:6px;margin-top:6px}.hero-chains a{display:inline-flex;opacity:.85}.hero-chains a:hover{opacity:1}
+.hero h1 .vbox{font-size:1rem;font-weight:400;margin-left:.4rem}
+
+.md.clamp{max-height:calc(1.6em * 5 + 2px);overflow:hidden}.md.cut{-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.cm-more{display:inline-block;margin:.15rem 0 .35rem;font-size:.85rem}

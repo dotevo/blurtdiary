@@ -506,5 +506,13 @@
  "followTitle": "Diesem Blog in jeder Chain folgen, in der du angemeldet bist (Blurt und die angegebenen Konten) – seine Beiträge erscheinen in deinem Feed",
  "followOk": "Du folgst jetzt @{u}",
  "unfollowOk": "Du folgst @{u} nicht mehr",
- "followFailed": "Folgen konnte nicht geändert werden"
+ "followFailed": "Folgen konnte nicht geändert werden",
+ "followOnChains": "In einem Netzwerk folgen",
+ "followSelf": "Das ist dein eigenes Konto",
+ "notLoggedShort": "nicht angemeldet",
+ "postsOn": "Beiträge von @{u} auf {c}",
+ "hiddenByOwner": "Kommentar vom Autor des Beitrags ausgeblendet (@{a})",
+ "hiddenHide": "wieder ausblenden",
+ "commentMore": "Aufklappen",
+ "commentLess": "Zuklappen"
 }

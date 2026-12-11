@@ -506,5 +506,13 @@
  "followTitle": "Follow this blog on every chain you are logged in to (Blurt and the accounts it lists) – its posts appear in your Feed",
  "followOk": "You now follow @{u}",
  "unfollowOk": "You no longer follow @{u}",
- "followFailed": "Could not change the follow"
+ "followFailed": "Could not change the follow",
+ "followOnChains": "Follow on a chain",
+ "followSelf": "This is your own account",
+ "notLoggedShort": "not logged in",
+ "postsOn": "Posts of @{u} on {c}",
+ "hiddenByOwner": "Comment hidden by the post’s author (@{a})",
+ "hiddenHide": "hide again",
+ "commentMore": "Expand",
+ "commentLess": "Collapse"
 }

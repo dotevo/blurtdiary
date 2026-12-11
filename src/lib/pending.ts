@@ -11,6 +11,7 @@ let runId = 0;
 export async function loadPending(): Promise<void> {
   const id = ++runId;
   const chains = CHAINS.filter((c) => accountOn(c.id));
+  for (const k of Object.keys(pendingRows)) if (!chains.some((c) => c.id === k) || pendingRows[k].account !== accountOn(k)) delete pendingRows[k]; // another blog / an account that is gone: nothing of the old rows stays
   for (const c of chains) pendingRows[c.id] = { chain: c.id, account: accountOn(c.id) as string, sum: pendingRows[c.id]?.sum ?? 0, n: pendingRows[c.id]?.n ?? 0, state: 'loading' };
   await Promise.all(chains.map(async (c) => {
     const account = accountOn(c.id) as string;

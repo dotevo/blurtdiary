@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from './Icon.vue';
-import { computed, inject, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Post } from '../lib/types';
 import { anyLogin, auth, loginOpen } from '../lib/auth';
 import { benLabel, beneficiariesFor } from '../lib/ben';
@@ -24,7 +24,7 @@ import VotesModal from './VotesModal.vue';
  * One comment, merged from every chain that has it (matched by permlink).
  * `parent` = the copies of the parent post/comment per chain; replies go to the chains where we are logged in AND the parent exists.
  */
-const props = defineProps<{ node: MNode; parent: Record<string, Post>; depth: number }>();
+const props = defineProps<{ node: MNode & { hiddenBy?: string }; parent: Record<string, Post>; depth: number }>();
 const threads = inject<Record<string, ChainThread>>('threads', {});
 
 const c = computed(() => primaryOf(props.node.versions));
@@ -35,7 +35,15 @@ const shown = ref(false);
 /** Support comments are folded into one line (many of them would bury the real discussion); a click opens them. */
 const isSup = computed(() => isSupportComment(c.value));
 const open = ref(false);
-const folded = computed(() => isSup.value && !open.value);
+/** Hidden by the post's author ("hide" reply, moderation.ts): folded like a support comment, with a note who hid it. */
+const hiddenBy = computed(() => props.node.hiddenBy);
+const folded = computed(() => (isSup.value || !!hiddenBy.value) && !open.value);
+/** Long comments: more than ~5 lines are cut off until "expand" is clicked. */
+const bodyEl = ref<HTMLElement | null>(null); const expanded = ref(false); const tall = ref(false);
+const measure = (): void => { const el = bodyEl.value; if (el && !expanded.value) tall.value = el.scrollHeight > el.clientHeight + 4; };
+let ro: ResizeObserver | undefined;
+onMounted(() => { measure(); if (bodyEl.value && typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(measure); ro.observe(bodyEl.value); } });
+onBeforeUnmount(() => ro?.disconnect());
 const showMirrors = computed(() => mirrorChains().length > 0);
 const differs = computed(() => versionsDiffer(props.node.versions));
 const versionsOpen = ref(false);
@@ -86,7 +94,8 @@ async function sendCopy(chain: string): Promise<void> {
 
 <template>
   <div class="cm" :class="{ flat: depth >= 5, fold: folded }" :data-ck="`${c.author}/${c.permlink}`">
-    <a v-if="folded" href="#" class="cm-fold mute" @click.prevent="open = true"><Icon name="gift" /> {{ t('supportFold', { a: c.author }) }} · {{ payoutOf(c).toFixed(3) }} {{ chains[0]?.payoutSymbol }} · <span class="lnk">{{ t('supportShow') }}</span></a>
+    <a v-if="folded && hiddenBy" href="#" class="cm-fold mute" @click.prevent="open = true"><Icon name="warn" /> {{ t('hiddenByOwner', { a: hiddenBy }) }} · <span class="lnk">{{ t('supportShow') }}</span></a>
+    <a v-else-if="folded" href="#" class="cm-fold mute" @click.prevent="open = true"><Icon name="gift" /> {{ t('supportFold', { a: c.author }) }} · {{ payoutOf(c).toFixed(3) }} {{ chains[0]?.payoutSymbol }} · <span class="lnk">{{ t('supportShow') }}</span></a>
     <template v-else>
     <div class="cm-head">
       <UserAvatar :name="c.author" small /> <a class="au" :href="profileHref(c.author, chains[0]?.id ?? 'blurt')" :title="t('profileOpen')" @click.prevent="openProfile(c.author, chains[0]?.id ?? 'blurt')"><b>{{ c.author }}</b></a>
@@ -103,14 +112,17 @@ async function sendCopy(chain: string): Promise<void> {
         <button @click="shown = true">{{ t('coalShow') }}</button>
       </div>
     </template>
-    <div v-else class="md" v-html="renderMd(stripFooter(c.body))" />
+    <template v-else>
+      <div ref="bodyEl" class="md" :class="{ clamp: !expanded, cut: tall && !expanded }" v-html="renderMd(stripFooter(c.body))" />
+      <a v-if="tall || expanded" href="#" class="cm-more" @click.prevent="expanded = !expanded; tall = true">{{ expanded ? t('commentLess') : t('commentMore') }}</a>
+    </template>
 
     <div class="mute cm-actions">
       <!-- one click votes on every chain where we are logged in and a copy exists -->
       <VoteBox :versions="node.versions"><a href="#" :class="{ on: votedAll(node.versions) }" :title="voteTitle" @click.prevent="toggleVoteAll(node.versions)"><Icon name="heart" /> {{ c.active_votes?.length ?? 0 }}</a></VoteBox>
       <a href="#" class="vinfo" :title="t('votesTitle')" :aria-label="t('votesTitle')" @click.prevent="votesOpen = true">ⓘ</a>
       <a href="#" @click.prevent="startReply">{{ t('reply') }}</a>
-      <a v-if="isSup" href="#" @click.prevent="open = false">{{ t('supportHide') }}</a>
+      <a v-if="isSup || hiddenBy" href="#" @click.prevent="open = false">{{ isSup ? t('supportHide') : t('hiddenHide') }}</a>
       <span v-if="node.children.length">{{ t('repliesCount', { n: node.children.length }) }}</span>
       <a v-if="differs" href="#" class="vdiff" :title="accounts()" @click.prevent="versionsOpen = true"><Icon name="warn" /> {{ t('versionsDiffer') }}</a>
       <button v-for="x in canSendTo" :key="x.id" class="small" :disabled="busyChain === x.id" @click="sendCopy(x.id)">{{ t('sendTo', { c: x.name }) }}</button>

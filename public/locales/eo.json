@@ -506,5 +506,13 @@
  "followTitle": "Sekvi ĉi tiun blogon en ĉiu ĉeno, en kiu vi ensalutis (Blurt kaj la indikitaj kontoj) – ĝiaj afiŝoj aperos en via Fluo",
  "followOk": "Vi nun sekvas @{u}",
  "unfollowOk": "Vi ne plu sekvas @{u}",
- "followFailed": "Ne eblis ŝanĝi la sekvon"
+ "followFailed": "Ne eblis ŝanĝi la sekvon",
+ "followOnChains": "Sekvi en reto",
+ "followSelf": "Ĉi tio estas via propra konto",
+ "notLoggedShort": "ne ensalutinta",
+ "postsOn": "Afiŝoj de @{u} en {c}",
+ "hiddenByOwner": "Komento kaŝita de la aŭtoro de la afiŝo (@{a})",
+ "hiddenHide": "kaŝi denove",
+ "commentMore": "Etendi",
+ "commentLess": "Faldi"
 }

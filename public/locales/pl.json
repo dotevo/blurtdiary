@@ -506,5 +506,13 @@
  "followTitle": "Obserwuj ten blog we wszystkich sieciach, w których jesteś zalogowany (Blurt i konta podane w blogu) – jego wpisy pojawią się w Twoim Feedzie",
  "followOk": "Obserwujesz teraz @{u}",
  "unfollowOk": "Nie obserwujesz już @{u}",
- "followFailed": "Nie udało się zmienić obserwowania"
+ "followFailed": "Nie udało się zmienić obserwowania",
+ "followOnChains": "Obserwuj w sieci",
+ "followSelf": "To Twoje własne konto",
+ "notLoggedShort": "nie zalogowano",
+ "postsOn": "Wpisy @{u} – {c}",
+ "hiddenByOwner": "Komentarz ukryty przez autora wpisu (@{a})",
+ "hiddenHide": "ukryj ponownie",
+ "commentMore": "Rozwiń",
+ "commentLess": "Zwiń"
 }

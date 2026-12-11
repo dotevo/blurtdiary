@@ -7,7 +7,10 @@ import { safeUrl } from './lib/config';
 import { lang, t } from './lib/i18n';
 import { support } from './lib/support';
 import { setShowNsfw, showNsfw } from './lib/settings';
-import { canMore, href, initBlog, loadMore, navigate, state, blog, visible } from './lib/store';
+import { canMore, href, initBlog, loadMore, navigate, profileHref, state, blog, visible } from './lib/store';
+import { adapter, CHAINS } from './lib/chains';
+import { accountOn } from './lib/mirror';
+import ChainDot from './components/ChainDot.vue';
 import { toastMsg } from './lib/toast';
 import DocsView from './components/DocsView.vue';
 import LoginModal from './components/LoginModal.vue';
@@ -30,7 +33,7 @@ import ProfileView from './components/ProfileView.vue';
 import FavList from './components/FavList.vue';
 import NodeSettings from './components/NodeSettings.vue';
 import { favs, isFav, toggleFav } from './lib/favs';
-import { follow, setFollow } from './lib/follow';
+import { follow, followingOn, setFollow, setFollowOn } from './lib/follow';
 
 const who = ref('');
 onMounted(initBlog);
@@ -97,6 +100,8 @@ const onScroll = (): void => {
 };
 onMounted(() => { document.addEventListener('touchstart', onStart, { passive: true }); document.addEventListener('touchend', onEnd, { passive: true }); window.addEventListener('scroll', onScroll, { passive: true }); });
 onBeforeUnmount(() => { document.removeEventListener('touchstart', onStart); document.removeEventListener('touchend', onEnd); window.removeEventListener('scroll', onScroll); document.documentElement.classList.remove('hdr-hide'); });
+/** The owner's accounts (Blurt + the configured chains): a click lists the posts of that account on that chain only. */
+const heroChains = computed(() => CHAINS.filter((c) => accountOn(c.id)).map((c) => ({ id: c.id, name: c.name, account: accountOn(c.id) as string, href: c.id === 'blurt' ? href({}) : profileHref(accountOn(c.id) as string, c.id) })));
 </script>
 
 <template>
@@ -140,8 +145,19 @@ onBeforeUnmount(() => { document.removeEventListener('touchstart', onStart); doc
           <h1><a :href="href({})" @click.prevent="navigate(href({}))">{{ state.cfg.title ?? state.profile?.name ?? '@' + blog.user }}</a>
             <button class="star" :class="{ on: isFav(blog.user) }" :title="isFav(blog.user) ? t('favUnfollow') : t('favFollow')" :aria-label="isFav(blog.user) ? t('favUnfollow') : t('favFollow')" :aria-pressed="isFav(blog.user)"
               @click="toggleFav(blog.user, state.cfg.title ?? state.profile?.name)"><Icon :name="isFav(blog.user) ? 'star-fill' : 'star'" /></button>
-            <button v-if="follow.state !== 'unknown'" class="small follow" :class="{ on: follow.state === 'yes' }" :disabled="follow.busy" :title="t('followTitle')" @click="setFollow(follow.state !== 'yes')"><Icon :name="follow.state === 'yes' ? 'check' : 'plus'" /> {{ follow.state === 'yes' ? t('following') : t('follow') }}</button></h1>
+            <span v-if="follow.state !== 'unknown'" class="vbox"><span class="vh">
+              <button class="small follow" :class="{ on: follow.state === 'yes' }" :disabled="follow.busy" :title="t('followTitle')" @click="setFollow(follow.state !== 'yes')"><Icon :name="follow.state === 'yes' ? 'check' : 'plus'" /> {{ follow.state === 'yes' ? t('following') : t('follow') }}</button>
+              <span v-if="follow.all.length > 1" class="vpop down" role="tooltip"><span class="vpop-in">
+                <span class="vp-h">{{ t('followOnChains') }}</span>
+                <button v-for="x in follow.all" :key="x.chain" class="vp-row" :disabled="follow.busy || !x.me || x.me === x.account || followingOn(x.chain) === null" :title="!x.me ? t('notLoggedOn', { c: adapter(x.chain).name }) : x.me === x.account ? t('followSelf') : ''" @click.prevent.stop="setFollowOn(x.chain, followingOn(x.chain) !== true)">
+                  <ChainDot :chain="x.chain" /><span class="grow">{{ adapter(x.chain).name }} <span class="mute">@{{ x.account }}</span></span>
+                  <span class="vp-n"><template v-if="!x.me"><span class="mute">{{ t('notLoggedShort') }}</span></template><template v-else-if="followingOn(x.chain) === null"><span class="mute">–</span></template><template v-else><Icon :name="followingOn(x.chain) ? 'check' : 'plus'" /> {{ followingOn(x.chain) ? t('following') : t('follow') }}</template></span>
+                </button>
+              </span></span>
+            </span></span>
+          </h1>
           <div class="mute">{{ state.cfg.subtitle ?? '@' + blog.user }}</div>
+          <div v-if="heroChains.length > 1" class="hero-chains"><a v-for="x in heroChains" :key="x.id" :href="x.href" :title="t('postsOn', { c: x.name, u: x.account })" @click.prevent="navigate(x.href)"><ChainDot :chain="x.id" /></a></div>
           <div v-if="state.cfg.links.length" class="hero-links">
             <template v-for="(l, i) in state.cfg.links" :key="i"><a v-if="safeUrl(l.url)" :href="safeUrl(l.url)" target="_blank" rel="noopener noreferrer">{{ l.label }}</a></template>
           </div>

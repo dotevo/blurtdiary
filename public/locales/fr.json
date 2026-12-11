@@ -506,5 +506,13 @@
  "followTitle": "Suivre ce blog sur chaque chaîne où vous êtes connecté (Blurt et les comptes indiqués) – ses billets apparaissent dans votre fil",
  "followOk": "Vous suivez maintenant @{u}",
  "unfollowOk": "Vous ne suivez plus @{u}",
- "followFailed": "Impossible de modifier l'abonnement"
+ "followFailed": "Impossible de modifier l'abonnement",
+ "followOnChains": "Suivre sur un réseau",
+ "followSelf": "C’est votre propre compte",
+ "notLoggedShort": "non connecté",
+ "postsOn": "Billets de @{u} sur {c}",
+ "hiddenByOwner": "Commentaire masqué par l’auteur du billet (@{a})",
+ "hiddenHide": "masquer à nouveau",
+ "commentMore": "Développer",
+ "commentLess": "Réduire"
 }

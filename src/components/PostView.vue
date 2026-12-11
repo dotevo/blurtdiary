@@ -10,6 +10,7 @@ import VoteBox from './VoteBox.vue';
 import PostNav from './PostNav.vue';
 import { loadNeighbors } from '../lib/neighbors';
 import { useImageField } from '../lib/useImageField';
+import { moderate } from '../lib/moderation';
 import { applyResult, canMirrorPost, editEverywhere, chainsOf, isUnverified, threadAccount, commentTargets, describeResult, loadChainThread, mergeThreads, mirrorChains, mirrorPost, sendComment, versionsDiffer } from '../lib/mirror';
 import { accountsOf, ownerOf } from '../lib/known';
 import { href, navigate, openProfile, openTag, profileHref, postParam, postRef, state, tagHref, blog } from '../lib/store';
@@ -38,6 +39,8 @@ const versionsOpen = ref(false);
 const votesOpen = ref(false);
 
 const merged = computed(() => mergeThreads(threads));
+/** The comments as the post's author moderated them ("hide" / "delete" replies, see moderation.ts). */
+const commentNodes = computed(() => moderate(merged.value.nodes, merged.value.root));
 const readMin = computed(() => Math.max(1, Math.round((post.value?.body.split(/\s+/).length ?? 0) / 200)));
 const benText = computed(() => (auth.me && post.value ? benLabel(beneficiariesFor(auth.me.user, post.value)) : ''));
 const catFor = (tag: string) => state.cfg.cats.find((c) => c.tags.includes(tag));
@@ -253,7 +256,7 @@ async function sendPost(chain: string): Promise<void> {
         <DevTipToggle :list="benText" />
       </template>
       <p v-else class="mute">{{ t('loginToComment') }}</p>
-      <CommentNode v-for="n in merged.nodes" :key="n.permlink" :node="n" :parent="merged.root" :depth="0" />
+      <CommentNode v-for="n in commentNodes" :key="n.permlink" :node="n" :parent="merged.root" :depth="0" />
       <VotesModal v-if="votesOpen" :versions="merged.root" @close="votesOpen = false" />
       <VersionsModal v-if="versionsOpen" :versions="merged.root" @close="versionsOpen = false" />
     </div>

@@ -39,8 +39,10 @@ const recentAll = computed(() => {
 /** Link to the thread in this blog (a comment that exists on a mirror chain only is read through the blog's post of the same permlink). */
 const rcHref = (x: { c: Post; chains: string[] }): string => {
   const r = rootOf(x.c); if (!r) return '';
-  const own = x.chains.includes('blurt');
-  return href({ post: own ? postParam(r.author, r.permlink) : r.permlink, c: `${x.c.author}/${x.c.permlink}` });
+  const c = `${x.c.author}/${x.c.permlink}`;
+  if (x.chains.includes('blurt')) return href({ post: postParam(r.author, r.permlink), c });
+  // only on another chain: the thread is read from THAT chain (it goes to the Blurt copy of the post when there is one)
+  return href({ post: `${r.author}/${r.permlink}`, chain: x.chains[0], c });
 };
 const about = computed(() => (state.profile?.about ?? '').replace(/\[\[[^\]]*\]\]/g, ''));
 const cats = computed(() => state.cfg.cats.filter((c) => c.name.trim()));
@@ -50,7 +52,7 @@ const pending = computed(() => {
   const rows = CHAINS.filter((c) => pendingRows[c.id]).map((c) => ({ c, r: pendingRows[c.id] }));
   return { rows, any: rows.some((x) => x.r.n > 0 || x.r.state !== 'ok') };
 });
-watch(() => [JSON.stringify(state.cfg.accounts ?? {}), auth.me?.user].join('|'), () => { void loadPending(); void loadRecentOther(); }, { immediate: true });
+watch(() => [blog.user, JSON.stringify(state.cfg.accounts ?? {}), auth.me?.user, Object.values(auth.sessions).map((x) => x?.user).join()].join('|'), () => { void loadPending(); void loadRecentOther(); }, { immediate: true });
 // the panels the blog owner chose, in the order they chose
 const blogs = computed(() => state.cfg.blogroll ?? []);
 const monthLabel = (m: string): string => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)).toLocaleDateString(lang.value, { month: 'long', year: 'numeric', timeZone: 'UTC' });

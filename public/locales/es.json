@@ -506,5 +506,13 @@
  "followTitle": "Seguir este blog en cada cadena en la que has iniciado sesión (Blurt y las cuentas indicadas): sus publicaciones aparecen en tu Feed",
  "followOk": "Ahora sigues a @{u}",
  "unfollowOk": "Ya no sigues a @{u}",
- "followFailed": "No se pudo cambiar el seguimiento"
+ "followFailed": "No se pudo cambiar el seguimiento",
+ "followOnChains": "Seguir en una red",
+ "followSelf": "Esta es tu propia cuenta",
+ "notLoggedShort": "sin sesión",
+ "postsOn": "Entradas de @{u} en {c}",
+ "hiddenByOwner": "Comentario oculto por el autor de la entrada (@{a})",
+ "hiddenHide": "ocultar de nuevo",
+ "commentMore": "Ampliar",
+ "commentLess": "Reducir"
 }
